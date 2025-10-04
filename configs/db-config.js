@@ -1,3 +1,5 @@
+import { Pool } from 'pg';
+import 'dotenv/config';
 const DBConfig = {
     host        : process.env.DB_HOST       ?? '',
     database    : process.env.DB_DATABASE   ?? '',
@@ -6,4 +8,6 @@ const DBConfig = {
     port        : process.env.DB_PORT       ?? 5432
 }
 
-export default DBConfig;
+const pool = new Pool(DBConfig);
+
+export default pool;

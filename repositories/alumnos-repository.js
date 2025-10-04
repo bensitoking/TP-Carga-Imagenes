@@ -1,149 +1,68 @@
-import pkg          from 'pg'
-import config       from './../configs/db-config.js';     
-import LogHelper    from './../helpers/helper.js'
-
-const { Pool }  = pkg;
+import { Pool } from 'pg';
+import config from './../configs/db-config.js';
 
 export default class AlumnosRepository {
-    constructor() {
+  constructor() {
+    this.DBPool = new Pool(config);
+  }
 
-        console.log('AlumnosRepository.constructor()');
-        this.DBPool     = null;
+  getDBPool = () => {
+    return this.DBPool;
+  }
+
+  getAllAsync = async () => {
+    try {
+      const sql = `SELECT * FROM alumnos ORDER BY id`;
+      const result = await this.getDBPool().query(sql);
+      return result.rows;
+    } catch (error) {
+      console.error(error);
     }
+  }
 
-    getDBPool = () => {
-        if (this.DBPool == null){
-            this.DBPool = new Pool(config);
-        }
-        return this.DBPool;
+  getByIdAsync = async (id) => {
+    try {
+      const sql = `SELECT * FROM alumnos WHERE id=$1`;
+      const values = [id];
+      const result = await this.getDBPool().query(sql, values);
+      return result.rows[0];
+    } catch (error) {
+      console.error(error);
     }
+  }
 
-    getAllAsync = async () => {
-        console.log(`AlumnosRepository.getAllAsync()`);
-        let returnArray = null;
-        
-        try {
-            const sql = `SELECT 
-                            alumnos.id, 
-                            alumnos.nombre, 
-                            alumnos.apellido, 
-                            alumnos.id_curso, 
-                            alumnos.fecha_nacimiento, 
-                            alumnos.hace_deportes,
-                            alumnos.imagen,
-                            json_build_object (
-                                'id'		, cursos.id,
-                                'nombre'    , cursos.nombre
-                            ) AS curso
-                        FROM alumnos
-                        INNER JOIN cursos ON alumnos.id_curso = cursos.id
-                        ORDER BY alumnos.id;`;
-
-            const resultPg = await this.getDBPool().query(sql);
-            returnArray = resultPg.rows;
-        } catch (error) {
-            LogHelper.logError(error);
-        }
-        return returnArray;
+  createAsync = async (entity) => {
+    try {
+      const sql = `INSERT INTO alumnos (nombre, apellido, fecha_nacimiento, imagen) 
+                   VALUES ($1, $2, $3, $4) RETURNING id`;
+      const values = [entity.nombre, entity.apellido, entity.fecha_nacimiento, entity.imagen];
+      const result = await this.getDBPool().query(sql, values);
+      return result.rows[0].id;
+    } catch (error) {
+      console.error(error);
     }
+  }
 
-    getByIdAsync = async (id) => {
-        console.log(`AlumnosRepository.getByIdAsync(${id})`);
-        let returnEntity = null;
-        try {
-            const sql = `SELECT * FROM alumnos WHERE id=$1`;
-            const values = [id];
-            const resultPg = await this.getDBPool().query(sql, values);
-            if (resultPg.rows.length > 0){
-                returnEntity = resultPg.rows[0];
-            }
-        } catch (error) {
-            LogHelper.logError(error);
-        } 
-        return returnEntity;
+  updateAsync = async (entity) => {
+    try {
+      const sql = `UPDATE alumnos SET nombre=$2, apellido=$3, fecha_nacimiento=$4, imagen=$5 
+                   WHERE id=$1`;
+      const values = [entity.id, entity.nombre, entity.apellido, entity.fecha_nacimiento, entity.imagen];
+      const result = await this.getDBPool().query(sql, values);
+      return result.rowCount;
+    } catch (error) {
+      console.error(error);
     }
+  }
 
-    createAsync = async (entity) => {
-        console.log(`AlumnosRepository.createAsync(${JSON.stringify(entity)})`);
-        let newId = 0;
-
-        try {
-            const sql = ` INSERT INTO alumnos (
-                            nombre              , 
-                            apellido            , 
-                            id_curso            , 
-                            fecha_nacimiento    , 
-                            hace_deportes       ,
-                            imagen
-                        ) VALUES (
-                            $1, 
-                            $2, 
-                            $3, 
-                            $4, 
-                            $5,
-                            $6
-                        ) RETURNING id`;
-            const values =  [   entity?.nombre              ?? '', 
-                                entity?.apellido            ?? '', 
-                                entity?.id_curso            ?? 0, 
-                                entity?.fecha_nacimiento    ?? null, 
-                                entity?.hace_deportes       ?? 0,
-                                entity?.imagen              ?? null,
-                            ];
-            const resultPg = await this.getDBPool().query(sql, values);
-            newId = resultPg.rows[0].id;
-        } catch (error) {
-            LogHelper.logError(error);
-        }
-        return newId;
+  deleteByIdAsync = async (id) => {
+    try {
+      const sql = `DELETE FROM alumnos WHERE id=$1`;
+      const values = [id];
+      const result = await this.getDBPool().query(sql, values);
+      return result.rowCount;
+    } catch (error) {
+      console.error(error);
     }
-
-    updateAsync = async (entity) => {
-        console.log(`AlumnosRepository.updateAsync(${JSON.stringify(entity)})`);
-        let rowsAffected = 0;
-        let id = entity.id;
-        
-        try {
-            const previousEntity = await this.getByIdAsync(id);
-            if (previousEntity== null) return 0;
-            const sql = `UPDATE alumnos SET 
-                            nombre              = $2, 
-                            apellido            = $3, 
-                            id_curso            = $4, 
-                            fecha_nacimiento    = $5, 
-                            hace_deportes       = $6,
-                            imagen              = $7
-                        WHERE id = $1`;
-                            
-            const values =  [   id,   
-                                entity?.nombre              ?? previousEntity?.nombre, 
-                                entity?.apellido            ?? previousEntity?.apellido, 
-                                entity?.id_curso            ?? previousEntity?.id_curso, 
-                                entity?.fecha_nacimiento    ?? previousEntity?.fecha_nacimiento, 
-                                entity?.hace_deportes       ?? previousEntity?.hace_deportes,
-                                entity?.imagen              ?? previousEntity?.imagen,
-                            ];
-            const resultPg = await this.getDBPool().query(sql, values);
-
-            rowsAffected = resultPg.rowCount;
-        } catch (error) {
-            LogHelper.logError(error);
-        }
-        return rowsAffected;
-    }
-    
-    deleteByIdAsync = async (id) => {
-        console.log(`AlumnosRepository.deleteByIdAsync(${id})`);
-        let rowsAffected = 0;
-        
-        try {
-            const sql = `DELETE from alumnos WHERE id=$1`;
-            const values = [id];
-            const resultPg = await this.getDBPool().query(sql, values);
-            rowsAffected = resultPg.rowCount;
-        } catch (error) {
-            LogHelper.logError(error);
-        }
-        return rowsAffected;
-    }
+  }
 }

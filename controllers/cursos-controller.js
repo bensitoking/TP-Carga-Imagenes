@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { StatusCodes } from 'http-status-codes';
-import CursosService from './../services/cursos-service.js'
+import CursosService from './../services/cursos-servicies.js'
 
 const router = Router();
 const currentService = new CursosService();
